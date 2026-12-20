@@ -68,7 +68,7 @@ Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs
 
 | 通道 | 适用场景 | 成本与门槛 |
 | --- | --- | --- |
-| **通道 C（默认主路线）：混元 3D + 全本地免费平替** | **首选路线**，保颜值、零 Tripo 会员；先跑 `inspect_topology.py` → `Decimate` 20k（`Anis_lida` 实测 `16.9s`、1 块水密、零串色）→ Smart UV + 紧射线 Cycles 2K Bake → `local_autorig_from_donor.py`（`17/17` 必需骨） | **0 Tripo 积分**；注意 `ReQuad` 在非流形混元网格上实测失败（`179.6s`），**需要纯四边面时改用焊接后 `Instant Meshes`** |
+| **通道 C（默认主路线）：混元 3D + 全本地免费平替** | **首选路线**，保颜值、零 Tripo 会员；先跑 `inspect_topology.py`：<br>• 保颜值默认：`Decimate` 20k + 紧射线 Cycles 2K Bake（头 `16.9s` / 体 `30.1s`）<br>• **纯四边面唯一实测可用方案**：**先焊接 UV 缝（`1e-4`）→ `Instant Meshes`** + 紧射线 2K Bake（`--ray-dist 0.015 --cage 0.004`） | **0 Tripo 积分**；已排除 `ReQuad` 与 `QuadriFlow`（非流形混元网格实测均失败取消）；绑骨走 `local_autorig_from_donor.py`（实测 `53` 骨 / `17/17`） |
 | **通道 B（可选）：Tripo 网页版 + 本地 FBX** | 确实需要 AI 语义拆件/四边面、或想混用（如头用混元、体用 Tripo），以及多账号手动切换 | 受网页端套餐限制（Basic 限 HD v2.5 约 15 次/月下载）；**导入时 `orientation/rotation` 必须用 `[0,0,0]`** |
 | **通道 A（可选）：Tripo MCP** | 已有 **Tripo 国际版 Pro+ 个人账号** 且积分充足时全自动 | 零返工参考 **`460–500` 积分**（预留 `500–700`）；`tripo_uv_unwrap` 仅限 **Pro / Advanced / Max** |
 

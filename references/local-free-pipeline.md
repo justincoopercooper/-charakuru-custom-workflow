@@ -180,5 +180,5 @@ node scripts/rig.mjs finish <CHAR>
 | AI 语义分割 | ❌ 头/发/脸粘成 `1` 块 | ❌ 仍是碎块无法语义归类 | ❌ 需手工切分，或单独分件生成/走 Tripo 语义分割 |
 | 骨骼适配 | — | — | `local_autorig_from_donor.py` 实测 **`53` 骨 / `17/17` 必需人形骨** |
 
-> **关键教训**：对混元 3D 带薄发片的动漫角色，**优先用 `--weld 0.0001 --decimate-tris 20000` 保持单块水密再做 Smart UV + Cycles 烘焙**，**不要**直接拿炸成数百碎块的 Instant Meshes 去烘贴图。
+> **关键教训**：对混元 3D 带薄发片的动漫角色，**常规保颜值默认用 `--weld 0.0001 --decimate-tris 20000` 保持单块水密再做 Smart UV + 紧射线 Cycles 烘焙**；**明确需要纯四边面布线时，按 `references/mesh-and-retopo-adapters.md` 执行「先 `Merge by Distance (1e-4)` 焊接 → `Instant Meshes` → 紧射线 2K Bake（`--ray-dist 0.015 --cage 0.004`）」**。
 > **唯一不能全自动平替的短板**：**AI 语义部件分割（`tripo_segment_model`）**——因为混元直出 `raw` 是整块拓扑，`Separate by Loose Parts` 拆不开头发/脸/裙子；需要可摇摆刘海/裙摆时，要么手工在 Blender 切面，要么从源头把头发/本体/大饰品分开生成，要么单独把这一步交给 Tripo 付费/试用语义分割。

@@ -86,10 +86,9 @@ def inspect(path: Path):
             else "keep original face count (no decimate needed)"
         ),
         "step3_quad_warning": (
-            "model has non-manifold/open edges; do NOT feed straight into ReQuad/QuadWild (failed in 179.6s on Anis_lida). "
-            "Use Decimate 20k, or welded Instant Meshes if quads are strictly required."
+            "model has non-manifold/open edges; use Decimate 20k (default) or welded Instant Meshes (Merge by Distance 1e-4 -> Instant Meshes -> tight bake --ray-dist 0.015 --cage 0.004) if pure quads are required."
             if (nonman_gt2 > 0 or boundary > 0)
-            else "clean 2-manifold mesh; eligible for ReQuad/QuadWild if quads are desired"
+            else "clean 2-manifold mesh; use Decimate 20k or welded Instant Meshes"
         ),
         "step4_split": (
             "already multi-part; proceed with local_convert_split.py split --weld 0.0001 -> analyze -> overview"
