@@ -1,0 +1,96 @@
+---
+name: charakuru-custom-workflow
+description: >-
+  本机定制版 Charakuru v2.0.0（Tripo + Codex/Claude + Blender VRM 1.0）角色建模工作流总控技能。
+  在不改动官方 `D:\charakuru` 套件源码的前提下，接管生图后端路由（支持本地 **GPT Image Playground** CLI 自动出图与 **Google Flow** 网页端出图两种方式），
+  并固化本机环境路径（Blender 5.3.1 / VRM Add-on 4.10.5 / 端口 8767 / Tripo 国际版 MCP）、积分与套餐门槛核对、账号切换、刘海绑骨截图核验与防踩坑规范。
+  用户提到「charakuru」「きゃらくる」「charakuru工作流」「用 playground/google flow 跑 charakuru」「一张立绘转 VRM」「Tripo MCP 建模工作台」时触发。
+---
+
+# Charakuru 2.0 定制工作流（Playground + Google Flow 双生图后端）
+
+本技能是 `D:\charakuru` 官方 v2.0.0 套件的**外置定制层**：保留官方 8 个内置 Skills（`D:\charakuru\skills\*`）与脚本原样不动（方便日后无缝升级套件），仅替换/扩展本机实际环境差异、生图后端路由与实战质检门禁。
+
+## 一、本机已验证环境映射
+
+| 组件 | 路径 / 配置 | 备注 |
+| --- | --- | --- |
+| Charakuru v2.0.0 套件根目录 | `D:\charakuru` | 纯英文短路径，同步盘外；工作台请求命令**必须**在此目录执行 |
+| 本地工作台地址 | `http://127.0.0.1:8767/app/` | `8766` 被本机其他进程占用；双击 `D:\charakuru\start-windows.cmd` 会自动探测/顺延至 `8767` |
+| 角色数据目录 | `%APPDATA%\Charakuru\characters` | 独立于套件目录，升级套件不丢角色 |
+| Blender（>= 5.2） | `E:\steam\steamapps\common\Blender\blender.exe`（5.3.1） | 已写入用户环境变量 `BLENDER`；旧终端/Codex 窗口需重启读取 |
+| VRM Add-on for Blender | `bl_ext.blender_org.vrm`（`4.10.5`） | `--factory-startup` 下已验证可加载并导出 VRM 1.0 |
+| Tripo Studio MCP | `https://msapi.tripo3d.ai/mcp`（server 名 `tripo`） | 仅支持 **Tripo 国际版个人空间**；Codex 与 Claude Code 的 OAuth 凭证相互独立 |
+| 生图后端 A（默认自动化） | `gpt-image-playground`（`D:\App\gpt生图软件\GPT Image Playground\bin\gpt-image-playground.exe`） | 已在 `PATH`，需保持应用运行；当前模型支持原生透明底与 `2048x2048` / `2880x2880` |
+| 生图后端 B（网页端 / 备选） | Google Flow（`https://labs.google/fx/tools/flow`） | 无本地 CLI；通过已登录浏览器协作或用户下载放入 `CHAR/work/images/` |
+
+> **不要重复安装官方 `tripo-studio-mcp` 技能，也不要把 `D:\charakuru\skills\*` 复制到全局目录。** 官方 `agent-session.mjs begin` 会直接指向套件内的 Skill 路径。
+
+## 二、执行前必查（按请求类型）
+
+收到工作台复制的请求文后：
+
+1. 在 `D:\charakuru` 目录执行请求末尾的启动命令：
+   ```powershell
+   Set-Location "D:\charakuru"
+   node scripts/agent-session.mjs begin http://127.0.0.1:8767 <requestId>
+   ```
+   （如端口不同，以请求文里的 URL 为准；若不传 URL，`agent-session.mjs` 会自动扫描 `8766–8775`。）
+2. **先读 `D:\charakuru\AGENTS.md` 以及 `begin` JSON 中 `read` 数组列出的官方 Skills**；随后按以下规则接管生图步骤与质检门禁。
+3. **不要**直接手改 `project.json`，不要擅自修改 `D:\charakuru\scripts\*`，进度汇报与收尾严格调用 `agent-session.mjs progress / complete / fail`。
+
+## 三、生图步骤定制路由（`images` / `image-fix` / `materials` 第 4 步重贴图见本）
+
+本机 Codex 若走第三方 `custom` 提供商，可能不提供内置 `image_gen`。因此涉及出图的 3 类任务统一在以下两种后端中选择（**同一次角色制作内保持同一后端，不混用画风**）：
+
+- **每次开始新角色前，必须先问用户本次生图走 `GPT Image Playground` 还是 `Google Flow`**（不要替用户默认跳过选择）。
+- **可拆卸小件分建原则**：大蝴蝶结、发夹、武器、头冠等易粘连小件，优先在 Step 2 **单独出干净图并独立生成 3D / 直接建模**，不要和头部/身体主体粘死；主体脸部与服装细节优先交给混元 3D 高还原生成。
+- 详细命令、提示词改写、透明底/白底规则、文件命名与注册 JSON 见 **[references/image-backends.md](./references/image-backends.md)**。
+
+| 后端 | 透明底能力 | 推荐尺寸 | 调用方式 |
+| --- | --- | --- | --- |
+| **GPT Image Playground** | ✅ 支持 `--transparent`（以 `parameters --json` 为准） | `2048x2048`（1:1 2K PNG） | 本机 CLI `gpt-image-playground generate`（放后台跑、单批次限制） |
+| **Google Flow** | ⚠️ 视网页模型输出（通常无原生 Alpha） | 1:1 正方形高分 PNG/WebP | 浏览器打开 `https://labs.google/fx/tools/flow` 生成；若无透明底，**提示词把透明底改为纯白/浅灰底，严禁代码硬抠图** |
+
+**不可妥协的出图与注册铁律：**
+1. **1 次 1 部位 1 方向 1 个体**，先做好并检查「正面」基准，再生成其余 3 方向。
+2. **头部（含全部头发，去除脖子/肩/衣）** 必须真正面、双眼水平、中线垂直、自然闭口中性表情；**身体（含脖子/手脚/鞋，去除头与全部头发）** 必须严格 **T-pose**、双脚略开与胯同宽（正背面两鞋之间留出可见背景间隙）。
+3. **三面图**（`front` / `side` 本人右侧 / `back`）仅用于头身比例对齐，不得反向覆盖部位图基准。
+4. 工作文件放 `CHAR/work/images/`，注册分别走：
+   - `images` / `image-fix`：`node scripts/register-images.mjs <CHAR> <CHAR>/work/images/images.json`
+   - `materials` 重贴图见本：`node scripts/tripo-project.mjs <CHAR> <CHAR>/work/images/references.json`
+5. 注册核对数量、尺寸与方向无误后，**在 `complete` 前删除 `CHAR/work/images/`**（失败中断时保留以便续跑）。
+6. `prompt` 字段记录**实际发送的完整提示词**；`materials` 见本额外将提示词留存到 `CHAR/work/retexture-prompts.md`。
+
+## 四、3D 建模阶段路由（默认混元 3D + 本地平替；Tripo 仅按需可选）
+
+Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs` 的 `candidates` / `segmented` / `returns` 与 `rig.mjs bones --fbx`），无需改动官方源码。**每个原始 3D 模型进入工作流前，先跑 `scripts/inspect_topology.py` 体检并按输出路由。** 完整对比与实测数据见 **[references/mesh-and-retopo-adapters.md](./references/mesh-and-retopo-adapters.md)** 与 **[references/local-free-pipeline.md](./references/local-free-pipeline.md)**。
+
+| 通道 | 适用场景 | 成本与门槛 |
+| --- | --- | --- |
+| **通道 C（默认主路线）：混元 3D + 全本地免费平替** | **首选路线**，保颜值、零 Tripo 会员；先跑 `inspect_topology.py` → `Decimate` 20k（`Anis_lida` 实测 `16.9s`、1 块水密、零串色）→ Smart UV + 紧射线 Cycles 2K Bake → `local_autorig_from_donor.py`（`17/17` 必需骨） | **0 Tripo 积分**；注意 `ReQuad` 在非流形混元网格上实测失败（`179.6s`），**需要纯四边面时改用焊接后 `Instant Meshes`** |
+| **通道 B（可选）：Tripo 网页版 + 本地 FBX** | 确实需要 AI 语义拆件/四边面、或想混用（如头用混元、体用 Tripo），以及多账号手动切换 | 受网页端套餐限制（Basic 限 HD v2.5 约 15 次/月下载）；**导入时 `orientation/rotation` 必须用 `[0,0,0]`** |
+| **通道 A（可选）：Tripo MCP** | 已有 **Tripo 国际版 Pro+ 个人账号** 且积分充足时全自动 | 零返工参考 **`460–500` 积分**（预留 `500–700`）；`tripo_uv_unwrap` 仅限 **Pro / Advanced / Max** |
+
+- **网页多角色切号与合规底线**：AI **绝不**代输密码、自动注册小号、或绕过登录墙/验证码/付费墙。切号流程为：先完成当前角色导出 → **用户在浏览器手动退出旧号并登录新号（自行过验证）** → AI 在已登录会话中协作上传/下载 FBX（或直接给出操作清单）→ 落盘至 `<CHAR>\work\web-tripo\` 后用 `tripo-project.mjs` / `rig.mjs bones --fbx` 接回。
+- **MCP 切号与查额度提醒**：`tripo` MCP 不暴露查余额/套餐/邮箱接口，网页端切号不会同步 Codex；MCP 换号需在 PowerShell 执行 `codex mcp logout tripo; codex mcp login tripo` 并新开 Codex 会话（桌面端重复报 `auth required` 同样如此处理）。
+- **本地平替拓扑红线**：用 Blender 自做 `returns`（UV + 贴图）接回 Charakuru 时，**只能改 UV 与材质贴图，严禁重网格或改变 `prepare` 导出的顶点拓扑**。若全程走混元 3D + Instant Meshes，直接配合本机 `3d-jianmo` 技能更顺手。
+
+## 五、实战修正与避坑清单（相对原版 Charakuru v2.0）
+
+详细改动边界（哪些**不用改**、哪些**推荐只做轻量配置**）见 **[references/charakuru-patches-and-checks.md](./references/charakuru-patches-and-checks.md)**。核心 4 条：
+
+1. **工作台设置切换为自定义生图模式**：在 `http://127.0.0.1:8767/app/` 设置中切到简体中文，Agent 选 `Codex`（或 `Claude`），若使用 `Claude` 需把图像生成方式选为 `custom`（自定义）；使用 `Codex` 时则由本技能直接接管生图步骤，避免误用无生图能力的 `custom` API 模型。
+2. **刘海 / 碎发绑骨防漏检（来自原视频评论区高频踩坑）**：
+   - 在 `materials` 的 `classify.json` 审查 `overview` 截图时，**单独确认前额刘海/鬓角等需要摆动的发束是否单独成组并列入 `springGroups`**（不要被默认忽略）；
+   - 在 `rig` 完成后检查 `warnings` 与摆动预览图，明确向用户汇报刘海/前发是否有物理骨、以及是否受限于模型拓扑粘连在头壳上。
+3. **不擅自改写官方套件脚本**：`D:\charakuru\scripts\*` 和 `D:\charakuru\skills\*` 保持原版；所有定制约束放在本技能或每次的请求附加说明里。
+4. **注意 `image-gen` 后的跨目录协作**：`gpt-image-playground` 的输出文件在应用数据目录，**只读勿删改**，使用 `--output <CHAR>\work\images` 复制出来后再注册。
+
+## 六、参考文档
+
+- **模型来源与重拓扑适配器（混元/Tripo 选型、`inspect_topology.py` 与 `Anis_lida` 实测表）**：[references/mesh-and-retopo-adapters.md](./references/mesh-and-retopo-adapters.md)
+- 完整零 Pro 会员平替工作流 & 本地脚本用法：[references/local-free-pipeline.md](./references/local-free-pipeline.md)
+- 双后端生图命令、Google Flow 协作流程与注册 JSON：[references/image-backends.md](./references/image-backends.md)
+- 3D 三通道手册（Tripo MCP / Tripo 网页版切号与本地 FBX 接回 / 平替边界）：[references/tripo-web-and-local-fallback.md](./references/tripo-web-and-local-fallback.md)
+- 需要改动哪些配置 vs 哪些不要动（含升级兼容与质检表）：[references/charakuru-patches-and-checks.md](./references/charakuru-patches-and-checks.md)
