@@ -102,6 +102,9 @@ Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs
    - **长发/宽裙融入整件头模时的已知盲区**：`early-place.mjs` 会把 `head_neutral` 最底端（发尾）误当成 `skinBottom`（下巴/颈部底端），导致发尾接近领口时就停止下移、头部依然悬空或严重探颈（前倾十几厘米），且 `scale` 数字本身无直观大小意义。**遇到融合长发头模时，不要死信 `early.mjs place` 的自动 `X/Y` 位置**；按固定顺序 1 步到位：① 先按正面叠影脸部大小定 `scale` 与下巴接领口 `Z`；② **直接运行本技能脚本 `node <skill>/scripts/align_head_to_neck.mjs <CHAR>`**，用头颅上 38% 区域（自动剔除长发发尾）对齐身体脖子中心 `X/Y`；
    - **禁止**凭数字主观判断“头大/头小”，**必须用正/侧/背拼装截图肉眼核对两项**：① **脸部（眼睛位置与大小）**大致与原画叠影重合；② **下巴/后颈**紧贴身体领口脖子（无悬空、无穿插、侧面垂直对齐）。任一项不合格或 `warnings` 非空时，**严禁直接 `complete`**，须继续微调并出图请用户确认。
 10. **整件 `head` + `body` 本地补丁提醒**：本机已在 `D:\charakuru\public\production.mjs` 与 `D:\charakuru\scripts\production.py` 做了最小兼容修改以放行整件 `head` + `body`（禁止与 `upper_body` / `lower_body` 混用）；日后升级 `D:\charakuru` 套件后需重打一次。
+11. **4K 贴图烘焙与 `3d-jianmo` 可选精修交接（零副作用）**：
+   - 混元原始 `raw_head.glb` / `raw_body.glb` 自带 `4096×4096`（4K）贴图，**务必保留源文件勿删**；默认脚本 `--tex-size 2048` 仅用于快速跑通流程，正式终稿或觉得贴图发糊时，随时可加 **`--tex-size 4096`**（至少头部优先 4K）原地重烘替换贴图，**不改顶点顺序、不丢头身位置与骨骼权重**。
+   - 导出基础 `.vrm` 后，若追求立绘级二次元颜值，可直接交接给本机 `3d-jianmo` 技能的 Stage 4（`Standard` 色彩管理 + `lida_model_toon.py` Toon 描边 + 面部法线柔化），无需修改 `D:\charakuru` 源码。
 
 ## 六、参考文档
 
