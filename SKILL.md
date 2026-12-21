@@ -93,6 +93,10 @@ Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs
 6. **提速硬规则（防“token 快但进度慢”）**：同类改动合并进 **1 个脚本、1 次 Blender 运行**；同一方案连续 2 轮未收敛**立即止损换路线**（如网页自动化卡顿直接切手动上传）；跳过重复哈希校验、冗余子代理自审与长篇汇报，关键节点只出必要预览图。
 7. **生图防膨胀规则**：`images` / `image-fix` 阶段**默认跳过**官方 `reference-research.md` 里的 Pinterest 联网搜图（除非用户明确要求）；每批出图最多做 **1 轮拼图总览质检** 和 **1 轮局部返修**，禁止逐部位反复裁切放大（如 `check-face`/`check-face-2`/`check-hands`/`check-hl` 等）长时间空转。
 8. **进度心跳规则**：每个子步骤切换时、以及启动耗时 > 10 秒的 Blender 或生图任务前，**必须**调用 `agent-session.mjs progress` 更新工作台状态行与百分比，避免界面长期卡在 `0%` 让用户误判为死机。
+9. **比例与接缝质检门禁（严禁只看 `scale` 数字瞎猜）**：`early.mjs place` 后，**必须**同时满足：
+   - 检查 `warnings` 与 `report`（官方脚本即使算出 `relative < 0.5` 或 `> 2.0` 也**只报警不拦截**，仍会写入存档）；
+   - **长发/宽裙融入头模时，`scale` 数字本身没有直观大小意义**，**禁止**凭数字主观判断“头大/头小”，**必须出正/侧/背拼装截图（或对照工作台叠影）**肉眼核对两项：① **脸部大小**是否贴合原画；② **下巴/后颈**是否紧贴身体领口脖子（无悬空、无穿插）。任一项不合格或 `warnings` 非空时，**严禁直接 `complete`**，须重核 `--top / --chin / --shoulder / --feet / --head-chin` 并请用户确认。
+10. **整件 `head` + `body` 本地补丁提醒**：本机已在 `D:\charakuru\public\production.mjs` 与 `D:\charakuru\scripts\production.py` 做了最小兼容修改以放行整件 `head` + `body`（禁止与 `upper_body` / `lower_body` 混用）；日后升级 `D:\charakuru` 套件后需重打一次。
 
 ## 六、参考文档
 
