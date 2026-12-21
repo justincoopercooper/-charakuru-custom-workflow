@@ -130,6 +130,10 @@ def fit_armature_to_target(arm_obj, meshes):
         cur_hand_z = sum(((arm_obj.matrix_world @ b.head_local).z - a_lo.z) * sz + t_lo.z for b in ref_bones) / len(ref_bones)
         hand_dz = hand_target_z - cur_hand_z
 
+    # Also measure thumb mesh center (front half of outer hand band) so thumb bones stay inside the hand mesh.
+    thumb_l_pts = [p for p in hand_l_pts if p.y < t_cy - 0.015]
+    thumb_r_pts = [p for p in hand_r_pts if p.y < t_cy - 0.015]
+
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.select_set(True)
     bpy.context.view_layer.objects.active = arm_obj
@@ -145,12 +149,38 @@ def fit_armature_to_target(arm_obj, meshes):
                 (p.y - a_cy) * sy + t_cy,
                 (p.z - a_lo.z) * sz + t_lo.z + dz_bone,
             )))
+
+    # Clamp Thumb edit bones into the actual hand/thumb Y/Z envelope so ARMATURE_AUTO never misses thumb_intermediate.
+    thumb_clamped = 0
+    for side, side_pts in (("_l", thumb_l_pts or hand_l_pts), ("_r", thumb_r_pts or hand_r_pts)):
+        if not side_pts:
+            continue
+        y_lo = min(p.y for p in side_pts) + 0.004
+        y_hi = max(p.y for p in side_pts) - 0.004
+        z_lo = min(p.z for p in side_pts) + 0.004
+        z_hi = max(p.z for p in side_pts) - 0.004
+        if y_lo > y_hi:
+            y_lo = y_hi = (y_lo + y_hi) * 0.5
+        if z_lo > z_hi:
+            z_lo = z_hi = (z_lo + z_hi) * 0.5
+        for eb in arm_obj.data.edit_bones:
+            nm = eb.name.lower()
+            if "thumb" not in nm or not nm.endswith(side):
+                continue
+            for attr in ("head", "tail"):
+                p = getattr(eb, attr)
+                ny = min(max(p.y, y_lo), y_hi)
+                nz = min(max(p.z, z_lo), z_hi)
+                if ny != p.y or nz != p.z:
+                    setattr(eb, attr, Vector((p.x, ny, nz)))
+                    thumb_clamped += 1
     bpy.ops.object.mode_set(mode="OBJECT")
     return {
         "bone_count": len(arm_obj.data.bones),
         "target_height": round(t_size.z, 4),
         "target_hand_cy": round(t_cy, 4),
         "hand_dz_applied": round(hand_dz, 4),
+        "thumb_endpoints_clamped": thumb_clamped,
         "scale_xyz": [round(sx, 4), round(sy, 4), round(sz, 4)],
     }
 
