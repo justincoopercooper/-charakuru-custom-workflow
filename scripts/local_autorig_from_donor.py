@@ -81,16 +81,39 @@ def arm_bbox(arm_obj):
 
 
 def fit_armature_to_target(arm_obj, meshes):
+    # Separate body mesh from head/hair so long hair behind the back never skews Y centering or arm height.
+    body_meshes = [m for m in meshes if "body" in m.name.lower() and "head" not in m.name.lower()]
+    if not body_meshes:
+        body_meshes = meshes
+
     t_lo, t_hi = world_bbox(meshes)
+    b_lo, b_hi = world_bbox(body_meshes)
     t_size = t_hi - t_lo
-    t_cx = (t_lo.x + t_hi.x) * 0.5
-    t_cy = (t_lo.y + t_hi.y) * 0.5
+    t_cx = (b_lo.x + b_hi.x) * 0.5
+
+    # Measure actual hand centers (left = +X, right = -X) from outer arm/hand vertices of Body.
+    b_pts = [v.co for o in body_meshes for v in o.data.vertices]
+    hand_l_pts = [p for p in b_pts if p.x > b_hi.x * 0.78]
+    hand_r_pts = [p for p in b_pts if p.x < b_lo.x * 0.78]
+    hand_pts = hand_l_pts + hand_r_pts
+    if hand_pts:
+        t_cy = sum(p.y for p in hand_pts) / len(hand_pts)
+        hand_target_z = sum(p.z for p in hand_pts) / len(hand_pts)
+    else:
+        t_cy = (b_lo.y + b_hi.y) * 0.5
+        hand_target_z = None
 
     bpy.context.view_layer.update()
     a_lo, a_hi = arm_bbox(arm_obj)
     a_size = a_hi - a_lo
     a_cx = (a_lo.x + a_hi.x) * 0.5
-    a_cy = (a_lo.y + a_hi.y) * 0.5
+
+    # Use arm/hand bones' Y as the reference Y axis (not Toes/Head extreme bbox!).
+    arm_y_bones = [b for b in arm_obj.data.bones if any(k in b.name.lower() for k in ("hand", "upperarm", "lowerarm", "arm"))]
+    if arm_y_bones:
+        a_cy = sum((arm_obj.matrix_world @ b.head_local).y for b in arm_y_bones) / len(arm_y_bones)
+    else:
+        a_cy = (a_lo.y + a_hi.y) * 0.5
 
     # Scale Z to match ~95% of mesh height (head top bone sits inside crown)
     sz = (t_size.z * 0.94) / max(a_size.z, 1e-6)
@@ -99,22 +122,35 @@ def fit_armature_to_target(arm_obj, meshes):
     sx = 0.65 * sx + 0.35 * sz
     sy = sz
 
+    # Check how far the scaled arm bones would sit from the real hand mesh Z center.
+    hand_dz = 0.0
+    if hand_target_z is not None and arm_y_bones:
+        hand_bones = [b for b in arm_obj.data.bones if "hand" in b.name.lower()]
+        ref_bones = hand_bones if hand_bones else arm_y_bones
+        cur_hand_z = sum(((arm_obj.matrix_world @ b.head_local).z - a_lo.z) * sz + t_lo.z for b in ref_bones) / len(ref_bones)
+        hand_dz = hand_target_z - cur_hand_z
+
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.select_set(True)
     bpy.context.view_layer.objects.active = arm_obj
     bpy.ops.object.mode_set(mode="EDIT")
+    arm_kws = ("shoulder", "upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "little", "pinky")
     for eb in arm_obj.data.edit_bones:
+        is_arm_bone = any(k in eb.name.lower() for k in arm_kws)
+        dz_bone = hand_dz if is_arm_bone else 0.0
         for attr in ("head", "tail"):
             p = getattr(eb, attr)
             setattr(eb, attr, Vector((
                 (p.x - a_cx) * sx + t_cx,
                 (p.y - a_cy) * sy + t_cy,
-                (p.z - a_lo.z) * sz + t_lo.z,
+                (p.z - a_lo.z) * sz + t_lo.z + dz_bone,
             )))
     bpy.ops.object.mode_set(mode="OBJECT")
     return {
         "bone_count": len(arm_obj.data.bones),
         "target_height": round(t_size.z, 4),
+        "target_hand_cy": round(t_cy, 4),
+        "hand_dz_applied": round(hand_dz, 4),
         "scale_xyz": [round(sx, 4), round(sy, 4), round(sz, 4)],
     }
 
