@@ -106,6 +106,12 @@ Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs
    - 混元原始 `raw_head.glb` / `raw_body.glb` 自带 `4096×4096`（4K）贴图，**务必保留源文件勿删**；默认脚本 `--tex-size 2048` 仅用于快速跑通流程，正式终稿或觉得贴图发糊时，随时可加 **`--tex-size 4096`**（至少头部优先 4K）原地重烘替换贴图，**不改顶点顺序、不丢头身位置与骨骼权重**。
    - 导出基础 `.vrm` 后，若追求立绘级二次元颜值，可直接交接给本机 `3d-jianmo` 技能的 Stage 4（`Standard` 色彩管理 + `lida_model_toon.py` Toon 描边 + 面部法线柔化），无需修改 `D:\charakuru` 源码。
 
+12. **表情与“粗糙模型”回溯门禁**：
+   - 官方 `expression-studio.py` 只适用于已有独立眼睑、唇缘拓扑的头模。若当前头模闭眼漏虹彩、嘴部是连续大面或 `aa` 报告 `no deformation`，就判定为当前模型不适用，不再继续堆键。
+   - “Blender 本身粗糙”不是结论。必须逐层检查 `raw_head.glb → integrated.fbx → integrated.blend/review.vrm → 工作台预览`：源 GLB 粗糙是输入/重拓扑问题；GLB 平滑而 FBX 粗糙是转换、Decimate、法线或平滑组问题；VRM 平滑而工作台粗糙才查材质、灯光或缓存。
+   - 工作台读取存档中的 `expression-integrated.fbx` / `review.vrm`，不是 Blender 临时窗口状态。修复 Blender 后必须重新导出 FBX/VRM、更新角色资源并重新打开预览。
+   - 头部终稿不继续 Decimate；保留 4K 源头，使用平滑/自定义法线与正确 MToon 材质。表情必须在目标播放器实际设置 `blink/blinkLeft/blinkRight/aa/happy` 做 smoke test；有 morph key 或 `ready_for_review` 不等于通过。
+
 ## 六、参考文档
 
 - **模型来源与重拓扑适配器（混元/Tripo 选型、`inspect_topology.py` 与 `Anis_lida` 实测表）**：[references/mesh-and-retopo-adapters.md](./references/mesh-and-retopo-adapters.md)
