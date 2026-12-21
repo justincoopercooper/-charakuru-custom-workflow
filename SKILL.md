@@ -72,13 +72,16 @@ Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs
 | **通道 B（可选）：Tripo 网页版 + 本地 FBX** | 确实需要 AI 语义拆件/四边面、或想混用（如头用混元、体用 Tripo），以及多账号手动切换 | 受网页端套餐限制（Basic 限 HD v2.5 约 15 次/月下载）；**导入时 `orientation/rotation` 必须用 `[0,0,0]`** |
 | **通道 A（可选）：Tripo MCP** | 已有 **Tripo 国际版 Pro+ 个人账号** 且积分充足时全自动 | 零返工参考 **`460–500` 积分**（预留 `500–700`）；`tripo_uv_unwrap` 仅限 **Pro / Advanced / Max** |
 
+- **混元 3D 网页端默认半自动快通道（严禁死磕 Playwright）**：混元 3D 网页端的上传与纹理开关容易超时。默认将已登记的 8 张 2K 图按 `1_head/`、`2_body/` 清晰重命名放到 `<CHAR>\work\upload_hunyuan\` 并打开文件夹，提示用户手动上传生成并下载 2 个 GLB（头 + 身）；除非用户明确要求全自动，**禁止**长时间用 Playwright 反复重试网页上传/切换开关。
+- **FBX 内嵌贴图后缀防坑**：`scripts/local_convert_split.py` 现已在导出 FBX 前自动检测二进制文件头并为无扩展名的打包贴图（如混元 GLB 的 `Image_0`）补全 `.jpg`/`.png` 后缀，避免 Three.js `FBXLoader.parseImage()` 返回 `undefined` 引发空白预览。
+- **融合网格止损规则（防 `materials` 空转）**：`inspect_topology.py` 或 `split` 统计显示最大连通块占总面数 `> 90%`（如混元整块头/身）时，**严禁**反复导出/渲染边界检查图空转，也不得静默退回 Tripo MCP；立即一次性询问用户二选一：`A. 本轮按整件 head + 整件 body（springGroups: []）继续跑通 v1 VRM`（走 `prepare` → `local_uv_texture.py bake` 2K → `returns.json` → `assemble`），或 `B. 手动切分 / 走 Tripo 网页版语义拆分后再接回`。
 - **网页多角色切号与合规底线**：AI **绝不**代输密码、自动注册小号、或绕过登录墙/验证码/付费墙。切号流程为：先完成当前角色导出 → **用户在浏览器手动退出旧号并登录新号（自行过验证）** → AI 在已登录会话中协作上传/下载 FBX（或直接给出操作清单）→ 落盘至 `<CHAR>\work\web-tripo\` 后用 `tripo-project.mjs` / `rig.mjs bones --fbx` 接回。
 - **MCP 切号与查额度提醒**：`tripo` MCP 不暴露查余额/套餐/邮箱接口，网页端切号不会同步 Codex；MCP 换号需在 PowerShell 执行 `codex mcp logout tripo; codex mcp login tripo` 并新开 Codex 会话（桌面端重复报 `auth required` 同样如此处理）。
 - **本地平替拓扑红线**：用 Blender 自做 `returns`（UV + 贴图）接回 Charakuru 时，**只能改 UV 与材质贴图，严禁重网格或改变 `prepare` 导出的顶点拓扑**。若全程走混元 3D + Instant Meshes，直接配合本机 `3d-jianmo` 技能更顺手。
 
 ## 五、实战修正与避坑清单（相对原版 Charakuru v2.0）
 
-详细改动边界（哪些**不用改**、哪些**推荐只做轻量配置**）见 **[references/charakuru-patches-and-checks.md](./references/charakuru-patches-and-checks.md)**。核心 4 条：
+详细改动边界（哪些**不用改**、哪些**推荐只做轻量配置**）见 **[references/charakuru-patches-and-checks.md](./references/charakuru-patches-and-checks.md)**。核心规则：
 
 1. **工作台设置切换为自定义生图模式**：在 `http://127.0.0.1:8767/app/` 设置中切到简体中文，Agent 选 `Codex`（或 `Claude`），若使用 `Claude` 需把图像生成方式选为 `custom`（自定义）；使用 `Codex` 时则由本技能直接接管生图步骤，避免误用无生图能力的 `custom` API 模型。
 2. **刘海 / 碎发绑骨防漏检（来自原视频评论区高频踩坑）**：
@@ -86,6 +89,10 @@ Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs
    - 在 `rig` 完成后检查 `warnings` 与摆动预览图，明确向用户汇报刘海/前发是否有物理骨、以及是否受限于模型拓扑粘连在头壳上。
 3. **不擅自改写官方套件脚本**：`D:\charakuru\scripts\*` 和 `D:\charakuru\skills\*` 保持原版；所有定制约束放在本技能或每次的请求附加说明里。
 4. **注意 `image-gen` 后的跨目录协作**：`gpt-image-playground` 的输出文件在应用数据目录，**只读勿删改**，使用 `--output <CHAR>\work\images` 复制出来后再注册。
+5. **工作台预览空白 / 统计显示 `—` 速查**：网格检查页默认渲染纯灰素模（`#c4c7cd`，贴图仍在文件内）；若两栏全空，先查 `/api/characters/<CHAR>/early` 与 FBX 内嵌贴图 `RelativeFilename` 是否缺失 `.jpg`/`.png` 扩展名（`early-3d.mjs` 会静默吞掉 `parseModel` 报错），禁止盲目重启服务或重新生成模型。
+6. **提速硬规则（防“token 快但进度慢”）**：同类改动合并进 **1 个脚本、1 次 Blender 运行**；同一方案连续 2 轮未收敛**立即止损换路线**（如网页自动化卡顿直接切手动上传）；跳过重复哈希校验、冗余子代理自审与长篇汇报，关键节点只出必要预览图。
+7. **生图防膨胀规则**：`images` / `image-fix` 阶段**默认跳过**官方 `reference-research.md` 里的 Pinterest 联网搜图（除非用户明确要求）；每批出图最多做 **1 轮拼图总览质检** 和 **1 轮局部返修**，禁止逐部位反复裁切放大（如 `check-face`/`check-face-2`/`check-hands`/`check-hl` 等）长时间空转。
+8. **进度心跳规则**：每个子步骤切换时、以及启动耗时 > 10 秒的 Blender 或生图任务前，**必须**调用 `agent-session.mjs progress` 更新工作台状态行与百分比，避免界面长期卡在 `0%` 让用户误判为死机。
 
 ## 六、参考文档
 
