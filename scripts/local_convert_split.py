@@ -58,8 +58,68 @@ def apply_rotation(meshes, rx, ry, rz):
         o.data.transform(m)
 
 
+_VALID_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tga", ".tif", ".tiff"}
+_FORMAT_TO_EXT = {
+    "JPEG": ".jpg",
+    "PNG": ".png",
+    "WEBP": ".webp",
+    "BMP": ".bmp",
+    "TARGA": ".tga",
+    "TARGA_RAW": ".tga",
+    "TIFF": ".tif",
+}
+
+
+def _detect_image_ext(img) -> str:
+    data = b""
+    if img.packed_file is not None:
+        data = bytes(img.packed_file.data[:16])
+    elif img.filepath:
+        fp = Path(bpy.path.abspath(img.filepath))
+        if fp.is_file():
+            with fp.open("rb") as f:
+                data = f.read(16)
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    if data.startswith(b"BM"):
+        return ".bmp"
+    return _FORMAT_TO_EXT.get(getattr(img, "file_format", "").upper(), ".png")
+
+
+def ensure_image_extensions():
+    """Ensure every embedded/packed image has a valid extension for Three.js FBXLoader."""
+    renamed = []
+    for img in bpy.data.images:
+        if img.type != "IMAGE" or img.name in ("Render Result", "Viewer Node"):
+            continue
+        raw_path = img.filepath or img.filepath_raw or img.name
+        stem_path = Path(raw_path.replace("\\", "/"))
+        cur_ext = stem_path.suffix.lower()
+        name_ext = Path(img.name).suffix.lower()
+        if cur_ext in _VALID_IMAGE_EXTS and name_ext in _VALID_IMAGE_EXTS:
+            continue
+        ext = _detect_image_ext(img)
+        base = stem_path.stem if stem_path.stem else Path(img.name).stem
+        new_filename = f"{base}{ext}"
+        old_name = img.name
+        if name_ext not in _VALID_IMAGE_EXTS:
+            img.name = new_filename
+        if cur_ext not in _VALID_IMAGE_EXTS:
+            parent = str(stem_path.parent).replace("\\", "/")
+            img.filepath = new_filename if parent in ("", ".") else f"{parent}/{new_filename}"
+            img.filepath_raw = img.filepath
+        renamed.append({"from": old_name, "to": img.name, "filepath": img.filepath})
+    if renamed:
+        print(json.dumps({"fixed_image_extensions": renamed}, ensure_ascii=False))
+
+
 def export_fbx(meshes, out_path: Path):
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_image_extensions()
     bpy.ops.object.select_all(action="DESELECT")
     for o in meshes:
         o.select_set(True)
@@ -158,8 +218,9 @@ def main():
     parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     kept = []
     dropped = 0
+    min_faces = max(int(args.min_faces), 1)  # Always drop 0-face loose-edge/vertex junk (hangs FBX import)
     for o in parts:
-        if args.min_faces > 0 and len(o.data.polygons) < args.min_faces:
+        if len(o.data.polygons) < min_faces:
             bpy.data.objects.remove(o, do_unlink=True)
             dropped += 1
         else:
