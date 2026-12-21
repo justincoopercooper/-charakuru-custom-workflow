@@ -20,7 +20,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 function parseArgs(argv) {
-  const args = { target: null, dryRun: false, scale: null, z: null, kit: 'D:\\charakuru', neckFrac: 0.04, headTopFrac: 0.38 };
+  const args = { target: null, dryRun: false, scale: null, z: null, kit: 'D:\\charakuru', neckFrac: 0.04, headTopFrac: 0.38, backBias: 0.025 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') args.dryRun = true;
@@ -29,10 +29,11 @@ function parseArgs(argv) {
     else if (a === '--kit') args.kit = argv[++i];
     else if (a === '--neck-frac') args.neckFrac = Number(argv[++i]);
     else if (a === '--head-top-frac') args.headTopFrac = Number(argv[++i]);
+    else if (a === '--back-bias') args.backBias = Number(argv[++i]);
     else if (!args.target) args.target = a;
     else throw new Error(`Unknown argument: ${a}`);
   }
-  if (!args.target) throw new Error('Usage: node align_head_to_neck.mjs <charIdOrFolder> [--dry-run] [--scale N] [--z N]');
+  if (!args.target) throw new Error('Usage: node align_head_to_neck.mjs <charIdOrFolder> [--dry-run] [--scale N] [--z N] [--back-bias M]');
   return args;
 }
 
@@ -113,7 +114,8 @@ async function main() {
 
   const round6 = (n) => Math.round(n * 1e6) / 1e6;
   const newX = round6(neckWorldX - scale * headLocalX);
-  const newY = round6(neckWorldY - scale * (-headLocalZ));
+  // Apply small backward bias (Blender +Y) because upper-head bbox center sits slightly in front of the neck pivot.
+  const newY = round6(neckWorldY - scale * (-headLocalZ) + args.backBias);
   const curHeadWorldX = hp.position[0] + hp.scale * headLocalX;
   const curHeadWorldY = hp.position[1] + hp.scale * (-headLocalZ);
 
