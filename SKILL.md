@@ -1,10 +1,7 @@
 ---
 name: charakuru-custom-workflow
 description: >-
-  本机定制版 Charakuru v2.0.0（Tripo + Codex/Claude + Blender VRM 1.0）角色建模工作流总控技能。
-  在不改动官方 `D:\charakuru` 套件源码的前提下，接管生图后端路由（支持本地 **GPT Image Playground** CLI 自动出图与 **Google Flow** 网页端出图两种方式），
-  并固化本机环境路径（Blender 5.3.1 / VRM Add-on 4.10.5 / 端口 8767 / Tripo 国际版 MCP）、积分与套餐门槛核对、账号切换、刘海绑骨截图核验与防踩坑规范。
-  用户提到「charakuru」「きゃらくる」「charakuru工作流」「用 playground/google flow 跑 charakuru」「一张立绘转 VRM」「Tripo MCP 建模工作台」时触发。
+  Use when 用户使用 Charakuru / きゃらくる 工作台、一张立绘转 VRM、Tripo MCP 建模、Playground 或 Google Flow 角色出图，或排查混元高模减面、2K/4K 烘焙模糊、UV 降档、刘海绑骨、参考图缺失、神态不像、闭眼漏虹膜、口型或视线异常，以及与 3d-jianmo 联合制作角色时。
 ---
 
 # Charakuru 2.0 定制工作流（Playground + Google Flow 双生图后端）
@@ -27,6 +24,14 @@ description: >-
 > **不要重复安装官方 `tripo-studio-mcp` 技能，也不要把 `D:\charakuru\skills\*` 复制到全局目录。** 官方 `agent-session.mjs begin` 会直接指向套件内的 Skill 路径。
 
 ## 二、执行前必查（按请求类型）
+
+**先确认角色、版本和交付目标。** 无有效工作台请求时只做离线副本，保留原存档、源 GLB、原回传、未加表情和已集成的 Blend；不复用过期请求，不登记、不发送工作台进度、不声称已更新工作台。以下会话操作只适用于有效请求。
+
+**所有头模先保原件，静态也一样。** 先读 [烘焙与表情验收](./references/bake-and-expression-checks.md)。留源 GLB、原始逐面角 UV、Base Color 和同机位眼口基线。头模和未知输入默认不焊接、不减面、不自动展 UV。旧网格已经降档则回源另起制作副本；不得用更大的贴图冒充几何恢复。只改贴图不等于表情合格。
+
+**头模制作、返修或新增表情先读并执行[中性头模五步门禁](references/neutral-gate.md)。** ① 保留原高模和原五官 → ② 按官方立绘或指定原设修颧部、双颊、下颌、侧貌 → ③ 精修眉眼、鼻唇、刘海、发色层次与材质描边 → ④ 展示中性实渲，停下等用户确认当前版本还原度与美观 → ⑤ 只在独立副本做局部眼口拓扑和表情。`scripts/neutral_gate.py` 顺序登记，续作查 `status`。未经确认禁止提前试切、试绑表情或建键；“继续”和工作台状态不放行。
+
+**与 `3d-jianmo` 联合时本技能总控。** 先读 [联合交接](./references/face-handoff.md)。Charakuru 管参考、项目、保真、骨架映射、表情绑定、导出与播放器；`3d-jianmo` 管带发头型、整身和饰品装配、原画轮廓、Toon 精修、眼口结构与动作检查。共用同一份中性审查记录。不复用旧角色键，不把贴图切换当作真实闭眼。已有高模不重新生成。
 
 收到工作台复制的请求文后：
 
@@ -72,13 +77,13 @@ Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs
 
 | 通道 | 适用场景 | 成本与门槛 |
 | --- | --- | --- |
-| **通道 C（默认主路线）：混元 3D + 全本地免费平替** | **首选路线**，保颜值、零 Tripo 会员；先跑 `inspect_topology.py`：<br>• 保颜值默认：`Decimate` 20k + 紧射线 Cycles 2K Bake（头 `16.9s` / 体 `30.1s`）<br>• **纯四边面唯一实测可用方案**：**先焊接 UV 缝（`1e-4`）→ `Instant Meshes`** + 紧射线 2K Bake（`--ray-dist 0.015 --cage 0.004`） | **0 Tripo 积分**；已排除 `ReQuad` 与 `QuadriFlow`（非流形混元网格实测均失败取消）；绑骨走 `local_autorig_from_donor.py`（实测 `53` 骨 / `17/17`） |
+| **通道 C：混元 3D + 本地保真** | 原头保留高模、原 UV 和底色；满足条件直接 `reuse`，不必重烘。身体及非脸分件另评预算，2K 仅预览。 | **0 Tripo 积分**；骨架拟合通过不代表面部可活动。 |
 | **通道 B（可选）：Tripo 网页版 + 本地 FBX** | 确实需要 AI 语义拆件/四边面、或想混用（如头用混元、体用 Tripo），以及多账号手动切换 | 受网页端套餐限制（Basic 限 HD v2.5 约 15 次/月下载）；**导入时 `orientation/rotation` 必须用 `[0,0,0]`** |
 | **通道 A（可选）：Tripo MCP** | 已有 **Tripo 国际版 Pro+ 个人账号** 且积分充足时全自动 | 零返工参考 **`460–500` 积分**（预留 `500–700`）；`tripo_uv_unwrap` 仅限 **Pro / Advanced / Max** |
 
 - **混元 3D 网页端默认半自动快通道（严禁死磕 Playwright）**：混元 3D 网页端的上传与纹理开关容易超时。默认将已登记的 8 张 2K 图按 `1_head/`、`2_body/` 清晰重命名放到 `<CHAR>\work\upload_hunyuan\` 并打开文件夹，提示用户手动上传生成并下载 2 个 GLB（头 + 身）；除非用户明确要求全自动，**禁止**长时间用 Playwright 反复重试网页上传/切换开关。
 - **FBX 内嵌贴图后缀防坑**：`scripts/local_convert_split.py` 现已在导出 FBX 前自动检测二进制文件头并为无扩展名的打包贴图（如混元 GLB 的 `Image_0`）补全 `.jpg`/`.png` 后缀，避免 Three.js `FBXLoader.parseImage()` 返回 `undefined` 引发空白预览。
-- **融合网格止损规则（防 `materials` 空转）**：`inspect_topology.py` 或 `split` 统计显示最大连通块占总面数 `> 90%`（如混元整块头/身）时，**严禁**反复导出/渲染边界检查图空转，也不得静默退回 Tripo MCP；立即一次性询问用户二选一：`A. 本轮按整件 head + 整件 body（springGroups: []）继续跑通 v1 VRM`（走 `prepare` → `local_uv_texture.py bake` 2K → `returns.json` → `assemble`），或 `B. 手动切分 / 走 Tripo 网页版语义拆分后再接回`。
+- **融合网格止损**：最大连通块占面数 `> 90%` 只提示检查，不能据此断言眼口融合。新做分组时确认整件静态 `head` + `body`（`springGroups: []`）或手动/语义拆分；既有分组重烘不重复询问。拆件不等于有眼睑、唇缘，不静默切换付费通道。
 - **网页多角色切号与合规底线**：AI **绝不**代输密码、自动注册小号、或绕过登录墙/验证码/付费墙。切号流程为：先完成当前角色导出 → **用户在浏览器手动退出旧号并登录新号（自行过验证）** → AI 在已登录会话中协作上传/下载 FBX（或直接给出操作清单）→ 落盘至 `<CHAR>\work\web-tripo\` 后用 `tripo-project.mjs` / `rig.mjs bones --fbx` 接回。
 - **MCP 切号与查额度提醒**：`tripo` MCP 不暴露查余额/套餐/邮箱接口，网页端切号不会同步 Codex；MCP 换号需在 PowerShell 执行 `codex mcp logout tripo; codex mcp login tripo` 并新开 Codex 会话（桌面端重复报 `auth required` 同样如此处理）。
 - **本地平替拓扑红线**：用 Blender 自做 `returns`（UV + 贴图）接回 Charakuru 时，**只能改 UV 与材质贴图，严禁重网格或改变 `prepare` 导出的顶点拓扑**。若全程走混元 3D + Instant Meshes，直接配合本机 `3d-jianmo` 技能更顺手。
@@ -96,24 +101,29 @@ Charakuru v2.0.0 **原生内置了本地 FBX 接回接口**（`tripo-project.mjs
 5. **工作台预览空白 / 统计显示 `—` 速查**：网格检查页默认渲染纯灰素模（`#c4c7cd`，贴图仍在文件内）；若两栏全空，先查 `/api/characters/<CHAR>/early` 与 FBX 内嵌贴图 `RelativeFilename` 是否缺失 `.jpg`/`.png` 扩展名（`early-3d.mjs` 会静默吞掉 `parseModel` 报错），禁止盲目重启服务或重新生成模型。
 6. **提速硬规则（防“token 快但进度慢”）**：同类改动合并进 **1 个脚本、1 次 Blender 运行**；同一方案连续 2 轮未收敛**立即止损换路线**（如网页自动化卡顿直接切手动上传）；跳过重复哈希校验、冗余子代理自审与长篇汇报，关键节点只出必要预览图。
 7. **生图防膨胀规则**：`images` / `image-fix` 阶段**默认跳过**官方 `reference-research.md` 里的 Pinterest 联网搜图（除非用户明确要求）；每批出图最多做 **1 轮拼图总览质检** 和 **1 轮局部返修**，禁止逐部位反复裁切放大（如 `check-face`/`check-face-2`/`check-hands`/`check-hl` 等）长时间空转。
-8. **进度心跳规则**：每个子步骤切换时、以及启动耗时 > 10 秒的 Blender 或生图任务前，**必须**调用 `agent-session.mjs progress` 更新工作台状态行与百分比，避免界面长期卡在 `0%` 让用户误判为死机。
+8. **进度心跳规则**：仅有效请求内，每个子步骤切换时、以及启动耗时 > 10 秒的 Blender 或生图任务前，调用 `agent-session.mjs progress` 更新工作台状态行与百分比。离线不调用。
 9. **比例与接缝质检门禁（严禁只看 `scale` 数字瞎猜）**：`early.mjs place` 后，**必须**同时满足：
    - 检查 `warnings` 与 `report`（官方脚本即使算出 `relative < 0.5` 或 `> 2.0` 也**只报警不拦截**，仍会写入存档）；
    - **长发/宽裙融入整件头模时的已知盲区**：`early-place.mjs` 会把 `head_neutral` 最底端（发尾）误当成 `skinBottom`（下巴/颈部底端），导致发尾接近领口时就停止下移、头部依然悬空或严重探颈（前倾十几厘米），且 `scale` 数字本身无直观大小意义。**遇到融合长发头模时，不要死信 `early.mjs place` 的自动 `X/Y` 位置**；按固定顺序 1 步到位：① 先按正面叠影脸部大小定 `scale` 与下巴接领口 `Z`；② **直接运行本技能脚本 `node <skill>/scripts/align_head_to_neck.mjs <CHAR>`**，用头颅上 38% 区域（自动剔除长发发尾）对齐身体脖子中心 `X/Y`；
    - **禁止**凭数字主观判断“头大/头小”，**必须用正/侧/背拼装截图肉眼核对两项**：① **脸部（眼睛位置与大小）**大致与原画叠影重合；② **下巴/后颈**紧贴身体领口脖子（无悬空、无穿插、侧面垂直对齐）。任一项不合格或 `warnings` 非空时，**严禁直接 `complete`**，须继续微调并出图请用户确认。
 10. **整件 `head` + `body` 本地补丁提醒**：本机已在 `D:\charakuru\public\production.mjs` 与 `D:\charakuru\scripts\production.py` 做了最小兼容修改以放行整件 `head` + `body`（禁止与 `upper_body` / `lower_body` 混用）；日后升级 `D:\charakuru` 套件后需重打一次。
-11. **4K 贴图烘焙与 `3d-jianmo` 可选精修交接（零副作用）**：
-   - 混元原始 `raw_head.glb` / `raw_body.glb` 自带 `4096×4096`（4K）贴图，**务必保留源文件勿删**；默认脚本 `--tex-size 2048` 仅用于快速跑通流程，正式终稿或觉得贴图发糊时，随时可加 **`--tex-size 4096`**（至少头部优先 4K）原地重烘替换贴图，**不改顶点顺序、不丢头身位置与骨骼权重**。
-   - 导出基础 `.vrm` 后，若追求立绘级二次元颜值，可直接交接给本机 `3d-jianmo` 技能的 Stage 4（`Standard` 色彩管理 + `lida_model_toon.py` Toon 描边 + 面部法线柔化），无需修改 `D:\charakuru` 源码。
+11. **4K 烘焙与可选精修**（执行前读 [操作及阻断条件](./references/bake-and-expression-checks.md)）：
+   - 每组传 `--project <project.json>`，正式至少 4096，不降源分辨率。优先 `reuse --role head`，确需重烘且同源匹配才用 `bake --role head --keep-uv`。头部 Smart UV 和 `--face-config` 仅独立预览。不能用 `--role part` 绕开脸部保护。
+   - 检查每组 `.bake.json`、实际内嵌 JPEG/PNG、官方回贴前后逐面角 UV、集成 FBX、重开 Blend 和 VRM 实际材质引用。用 `head_detail.py` 比较两眼和嘴部，同机位审查投射、边缘和外观。无警告不等于无变化。
+   - 在绑骨和最终导出前的制作副本接 `3d-jianmo` Stage 4，校准脸型、法线和描边。最终 VRM 用 MToon 重开对照；不要在已登记 VRM 上直接覆写。
 
-12. **表情与“粗糙模型”回溯门禁**：
-   - 官方 `expression-studio.py` 只适用于已有独立眼睑、唇缘拓扑的头模。若当前头模闭眼漏虹彩、嘴部是连续大面或 `aa` 报告 `no deformation`，就判定为当前模型不适用，不再继续堆键。
+12. **表情与“粗糙模型”回溯门禁（混元高模头模直连 `charakuru-jianmo` Pass 3 + Pass 4 通道）**：
+   - 官方 `expression-studio.py` / `skin-blink-mask.json` 只适用于已有独立规范眼睑与唇缘拓扑的 Tripo 拆件头模；三路实测证明将其直接套在混元凸眼球与单层唇缝上会出现全闭眼紫瞳微漏、外眼角叠乱与嘴缘 UV 裂点。
+   - **混元 3D 高模头模的唯一推荐表情通道**：在不改动 `D:\charakuru` 源码的前提下，直接调用本机 `charakuru-jingxiu` 技能的两步通用脚本——**Pass 3（`pass3_open_topology.py`，4K AI 无刘海内脸 + 二面角分脸/发 + 法线驱动无限锐利二值赛璐珞头发 + 流形眼口开窗）** + **Pass 4（`pass4_expressions.py`，VRoid 浅弧微凹眼球内收 `2.85 mm` + 眼睑纯切向滑移 + 焊接 UV 缝纤细闭眼线 + 3 环水密内卷 3D 唇腔与独立 3D 上牙/舌头 + 默认无损 `< 100 MB` 瘦身封箱，构建仅 ~6 秒）**，并通过 **全 6 视角（`0° / ±38° / +60° / ±90°`）与 `reset_err_mm = 0.000000`** 验收后，再接回 Charakuru 做绑骨、SpringBone 物理与 VRM 1.0 导出。
+   - 分开排查结构、形态键、绑定及显示。用 `scripts/check_charakuru_vrm.py` 检查指定材质和目标预设，并运行官方校验。`aa` 零位移、`happy` 缺绑定、闭眼漏虹膜分别处理；结构缺失禁止堆键、藏眼球或用肤色片遮盖。官方 warning 和 `ready_for_review` 不是验收结论。
    - “Blender 本身粗糙”不是结论。必须逐层检查 `raw_head.glb → integrated.fbx → integrated.blend/review.vrm → 工作台预览`：源 GLB 粗糙是输入/重拓扑问题；GLB 平滑而 FBX 粗糙是转换、Decimate、法线或平滑组问题；VRM 平滑而工作台粗糙才查材质、灯光或缓存。
-   - 工作台读取存档中的 `expression-integrated.fbx` / `review.vrm`，不是 Blender 临时窗口状态。修复 Blender 后必须重新导出 FBX/VRM、更新角色资源并重新打开预览。
+   - 工作台读取登记的 FBX / VRM，不读取 Blender 临时状态。只有经授权且有有效请求时才通过官方流程回写、重开预览并复验；离线版明确标示未登记。
    - 头部终稿不继续 Decimate；保留 4K 源头，使用平滑/自定义法线与正确 MToon 材质。表情必须在目标播放器实际设置 `blink/blinkLeft/blinkRight/aa/happy` 做 smoke test；有 morph key 或 `ready_for_review` 不等于通过。
 
 ## 六、参考文档
 
+- 与 3d-jianmo 的头身、外观与表情交接：[references/face-handoff.md](./references/face-handoff.md)
+- 正式贴图、面部优先重烘、表情结构检查和 VRM 预检：[references/bake-and-expression-checks.md](./references/bake-and-expression-checks.md)
 - **模型来源与重拓扑适配器（混元/Tripo 选型、`inspect_topology.py` 与 `Anis_lida` 实测表）**：[references/mesh-and-retopo-adapters.md](./references/mesh-and-retopo-adapters.md)
 - 完整零 Pro 会员平替工作流 & 本地脚本用法：[references/local-free-pipeline.md](./references/local-free-pipeline.md)
 - 双后端生图命令、Google Flow 协作流程与注册 JSON：[references/image-backends.md](./references/image-backends.md)
